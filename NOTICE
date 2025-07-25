@@ -1,0 +1,36 @@
+Legalete
+Copyright 2024 Legalete
+
+This product includes software developed by the LawGlance Team
+(https://github.com/lawglance/lawglance)
+
+Original LawGlance:
+Copyright 2024 LawGlance Team
+Licensed under the Apache License, Version 2.0
+
+MODIFICATIONS MADE TO ORIGINAL SOFTWARE:
+- Added support for Spanish Civil Law documents (Código Civil, Código Procesal Civil)
+- Integrated Google Gemini 2.0 Flash AI model
+- Enhanced document ingestion pipeline for multiple file formats
+- Improved retrieval precision for legal article queries
+- Added bilingual response capability (Spanish/English)
+- Customized system prompts for civil law domain
+- Added configuration system for API provider selection
+
+THIRD-PARTY COMPONENTS:
+- LangChain: MIT License
+- Streamlit: Apache License 2.0
+- ChromaDB: Apache License 2.0
+- Google Generative AI: Google Terms of Service
+- OpenAI (optional): OpenAI Terms of Service
+
+LEGAL DOCUMENTS:
+The legal documents processed by this system (Paraguayan Civil Code and 
+Civil Procedure Code) are public domain legal texts. This software does 
+not claim ownership of the legal content, only of the software implementation 
+for processing and querying such content.
+
+DISCLAIMER:
+This software is provided for informational purposes only and does not 
+constitute legal advice. Users should consult qualified legal professionals 
+for specific legal matters.

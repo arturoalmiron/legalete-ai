@@ -1,0 +1,199 @@
+import streamlit as st
+import os
+import random
+import time
+from dotenv import load_dotenv
+from config import LawGlanceConfig
+from lawglance_main import Lawglance
+from langchain_chroma import Chroma
+from simple_auth import SimpleAuth
+import uuid
+
+# Set page configuration FIRST
+st.set_page_config(
+    page_title="Legalete - Legal AI Assistant", 
+    page_icon="⚖️", 
+    layout="wide"
+)
+
+# Load environment variables
+load_dotenv()
+
+# Initialize authentication
+auth = SimpleAuth()
+
+# Handle OAuth callback
+if 'code' in st.query_params:
+    if auth.handle_callback():
+        st.success("¡Autenticación exitosa!")
+        time.sleep(1)
+
+# Check if user is authenticated
+if not auth.is_authenticated():
+    # Show login page
+    st.markdown("""
+    <div style="text-align: center; padding: 2rem;">
+        <h1>⚖️ Legalete</h1>
+        <h3>Asistente Legal AI Especializado en Derecho Civil Paraguayo</h3>
+        <p>Professional Legal AI Assistant for Paraguayan Civil Law</p>
+    </div>
+    """, unsafe_allow_html=True)
+    
+    col1, col2, col3 = st.columns([1, 2, 1])
+    
+    with col2:
+        st.markdown("""
+        <div style="background: white; padding: 2rem; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); text-align: center;">
+            <h2>Acceso Profesional</h2>
+            <p>Inicie sesión con su cuenta de Google para acceder a Legalete</p>
+        </div>
+        """, unsafe_allow_html=True)
+        
+        # Google OAuth button
+        auth_url = auth.get_auth_url()
+        st.markdown(f"""
+        <div style="text-align: center; margin: 2rem 0;">
+            <a href="{auth_url}" style="
+                background: #4285f4; 
+                color: white; 
+                padding: 12px 24px; 
+                border-radius: 8px; 
+                text-decoration: none; 
+                font-weight: 500;
+                display: inline-block;
+            ">
+                🔐 Continuar con Google
+            </a>
+        </div>
+        """, unsafe_allow_html=True)
+        
+        st.markdown("""
+        <div style="text-align: center; margin-top: 2rem;">
+            <h3>💼 Planes de Suscripción</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin: 1rem 0;">
+                <div style="background: #f8f9fa; padding: 1rem; border-radius: 10px;">
+                    <h4>🆓 Gratuito</h4>
+                    <p>10 consultas/día</p>
+                </div>
+                <div style="background: #f8f9fa; padding: 1rem; border-radius: 10px;">
+                    <h4>⭐ Premium</h4>
+                    <p>$9.99/mes<br>500 consultas/día</p>
+                </div>
+                <div style="background: #f8f9fa; padding: 1rem; border-radius: 10px;">
+                    <h4>🏢 Profesional</h4>
+                    <p>$24.99/mes<br>2000 consultas/día</p>
+                </div>
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+    
+    st.stop()
+
+# User is authenticated - show the main app
+user = auth.get_user(st.session_state.user_id)
+
+# Title
+st.markdown("""
+<div style="text-align: center; padding: 1rem;">
+    <h1>⚖️ Legalete - Asistente Legal AI</h1>
+</div>
+""", unsafe_allow_html=True)
+
+# Sidebar with user info
+with st.sidebar:
+    st.markdown("### 👤 Usuario")
+    if user:
+        if user.get('profile_picture'):
+            st.image(user['profile_picture'], width=60)
+        st.write(f"**{user['name']}**")
+        st.write(f"📧 {user['email']}")
+        st.write(f"🎯 Plan: **{user['subscription_tier'].title()}**")
+    
+    # Rate limit info
+    rate_info = auth.check_rate_limit(st.session_state.user_id)
+    st.markdown("### 📊 Uso Actual")
+    st.write(f"**Hoy:** {rate_info['daily_count']}/{rate_info['daily_limit']} consultas")
+    st.write(f"**Esta hora:** {rate_info['hourly_count']}/{rate_info['hourly_limit']} consultas")
+    
+    if st.button("🚪 Cerrar Sesión"):
+        auth.logout()
+    
+    st.markdown("---")
+    st.markdown("### 📚 Sobre Legalete")
+    st.markdown("""
+    **Especializado en Derecho Civil Paraguayo**
+    
+    - Código Civil de Paraguay
+    - Código Procesal Civil (Ley N° 1337)
+    
+    **⚠️ AVISO:** Esta herramienta proporciona información únicamente y NO constituye asesoramiento legal.
+    """)
+
+# Initialize configuration and AI system
+config = LawGlanceConfig()
+llm = config.get_llm(temperature=0.9)
+embeddings = config.get_embeddings()
+vector_store = Chroma(persist_directory="chroma_db_civil_law", embedding_function=embeddings)
+law = Lawglance(llm, embeddings, vector_store)
+
+# Initialize chat history
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+
+if 'thread_id' not in st.session_state:
+    st.session_state.thread_id = str(uuid.uuid4())
+
+# Display chat messages
+for message in st.session_state.messages:
+    role = "user" if message["role"] == "user" else "assistant"
+    with st.chat_message(role):
+        st.markdown(message["content"])
+
+# Chat input
+prompt = st.chat_input("¿Tiene una pregunta legal? Trabajemos en ella juntos...")
+
+if prompt:
+    # Check rate limits
+    rate_check = auth.check_rate_limit(st.session_state.user_id)
+    
+    if not rate_check['allowed']:
+        st.error(f"🚫 {rate_check['reason']}")
+        st.stop()
+    
+    # Display user message
+    with st.chat_message("user"):
+        st.markdown(prompt)
+    
+    st.session_state.messages.append({"role": "user", "content": prompt})
+    
+    # Generate AI response
+    with st.spinner("🤔 Analizando su consulta legal..."):
+        try:
+            result = law.conversational(prompt, st.session_state.thread_id)
+            auth.log_query(st.session_state.user_id, prompt, len(result))
+        except Exception as e:
+            result = f"Lo siento, hubo un error procesando su consulta: {str(e)}"
+    
+    # Display assistant response
+    with st.chat_message("assistant"):
+        response_placeholder = st.empty()
+        full_response = ""
+        
+        # Typing effect
+        for word in result.split():
+            full_response += word + " "
+            response_placeholder.markdown(full_response + "▌")
+            time.sleep(0.02)
+        
+        response_placeholder.markdown(full_response)
+    
+    st.session_state.messages.append({"role": "assistant", "content": full_response})
+
+# Footer
+st.markdown("---")
+st.markdown("""
+<div style="text-align: center; color: #7f8c8d; font-size: 0.9rem;">
+    <p>Legalete © 2024 - Asistente Legal AI para Derecho Civil Paraguayo</p>
+    <p>Desarrollado con ❤️ para profesionales legales</p>
+</div>
+""", unsafe_allow_html=True)
