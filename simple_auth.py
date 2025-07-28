@@ -74,6 +74,10 @@ class SimpleAuth:
     
     def handle_callback(self) -> bool:
         """Handle OAuth callback and authenticate user"""
+        # If user is already authenticated, no need to handle callback again
+        if self.is_authenticated():
+            return True
+            
         query_params = st.query_params
         
         if 'code' not in query_params:
@@ -133,7 +137,7 @@ class SimpleAuth:
             response = requests.post(
                 'https://oauth2.googleapis.com/token',
                 data=data,
-                headers=headers,
+                headers={'Accept': 'application/json'},
                 timeout=10
             )
             

@@ -18,6 +18,10 @@ class LawGlanceConfig:
         if self.api_provider not in ['openai', 'gemini', 'kimi']:
             raise ValueError(f"Unsupported API provider: {self.api_provider}. Use 'openai', 'gemini', or 'kimi'")
     
+    def get_provider(self):
+        """Returns the configured API provider name."""
+        return self.api_provider
+    
     def get_llm(self, temperature: float = 0.9):
         """Get the language model based on configured provider"""
         if self.api_provider == 'openai':

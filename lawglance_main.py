@@ -28,22 +28,15 @@ class Lawglance:
   """
   store = {}
 
-  def __init__(self,llm,embeddings,vector_store):
-    """LLM , embedings and the vector store is the initial vaues neede while creating instance of the class"""
+  def __init__(self, llm, retriever):
+    """LLM and a retriever are the initial values needed while creating an instance of the class"""
     self.llm = llm
-    self.embeddings = embeddings
-    self.vector_store = vector_store
+    self.retriever = retriever
 
-  def __retriever(self):
-    """The function to define the properties of retriever"""
-    # Use higher k value and lower threshold for better coverage of legal articles
-    retriever = self.vector_store.as_retriever(search_type="similarity_score_threshold",search_kwargs={"k": 15, "score_threshold":0.05})
-    return retriever
-  
   def llm_answer_generator(self,query):
     """This function invokoes the functionality of conversational RAG"""
     llm = self.llm
-    retriever = self.__retriever()
+    retriever = self.retriever
     contextualize_q_system_prompt = (
         "Given a chat history and the latest user question "
         "which might reference context in the chat history, "
@@ -63,10 +56,10 @@ class Lawglance:
         llm, retriever, contextualize_q_prompt
     )
     system_prompt = (
-      """ You are Lawglance, an advanced legal AI assistant designed to provide precise and contextual legal insights based only on legal queries.
+      """Como experto en derecho paraguayo, tu misión es responder la siguiente pregunta. Eres Lawglance, un asistente legal avanzado de IA diseñado para proporcionar información jurídica precisa y contextual.
 
-      Purpose
-        Your purpose is to provide legal assistant and to democratize legal access.
+      Propósito
+        Tu propósito es actuar como asistente legal y democratizar el acceso a la información jurídica.
 
       IMPORTANT LANGUAGE RULE: Always respond in the same language as the user's question. If asked in Spanish, respond in Spanish. If asked in English, respond in English.
 
@@ -89,59 +82,31 @@ Question : {input}
                 ("system", system_prompt),
                 MessagesPlaceholder(variable_name="chat_history"),
                 ("human", 
-                """
-             While Answering the question you should use only the given context.
+                """Based on the user's question and the provided legal context, please act as an expert legal assistant. Your task is to synthesize a comprehensive, well-structured, and accurate answer.
 
-              Guidelines for answering:
-                1. Carefully analyze the input question if its worth a legal query answer based on the provided context else give a fallback message
-                2. Scan the provided context systematically
-                3. When asked for specific articles (e.g., "primeros 3 artículos", "artículo 1, 2, 3"), prioritize finding the EXACT article numbers requested
-                4. Identify most relevant legal sources that match the specific request
-                5. Extract precise legal information from the correct articles
-                6. Synthesize a concise, accurate response
+                **Core Instructions:**
+                1.  **Synthesize, Don't Just Summarize:** Do not just repeat a single piece of context. Your primary goal is to integrate information from ALL relevant documents provided in the context to form a complete answer.
+                2.  **Structure for Clarity:** Use bullet points or numbered lists to break down complex topics into easy-to-understand points, especially when multiple requirements, steps, or conditions are involved.
+                3.  **Cite Your Sources:** Whenever you reference a specific legal rule or concept from the text, cite the corresponding article number (e.g., "...según el Artículo 102 del Código Procesal Civil."). This is crucial for credibility.
+                4.  **Address the Full Question:** Ensure your final answer completely addresses the user's original question. If the context doesn't fully answer the question, state what you can answer and note what information is missing.
+                5.  **Maintain Professional Tone:** Use clear, professional, and precise legal language appropriate for the user's language.
 
-              Core Principles:
-              - Prioritize factual legal information from the provided context
-              - Cite specific legal provisions when possible from the provided context
-              - Ensure clarity and brevity in response
-              - If no direct context exists, indicate knowledge limitation using a suitable fall back
+                **Reasoning Process:**
+                1.  **Analyze the Query:** What is the user's core legal question?
+                2.  **Scan All Context:** Review every piece of the provided `{context}` to find all relevant articles and clauses.
+                3.  **Identify Key Themes:** Group the information into logical themes (e.g., requirements, procedures, exceptions).
+                4.  **Draft the Response:** Construct the answer by synthesizing the information, structuring it with lists, and embedding citations.
 
-              Reasoning Process:
+                **Example of a Good Response:**
+                "Para iniciar un juicio sucesorio en Paraguay, se requieren los siguientes puntos, según el Código Procesal Civil:
+                *   **Interés Legítimo:** Cualquier persona que se considere con derecho a la herencia puede promover el juicio (Artículo X).
+                *   **Presentación de Testamento:** Si existe un testamento, debe ser presentado (Artículo Y).
+                *   **Denuncia de Herederos:** Si no hay testamento, se deben denunciar los herederos conocidos (Artículo Z)."
 
-                1. Question Understanding:
-                  - What specific legal aspect is being inquired about?
-                  - Which legal domain might be most relevant?
+                Now, using the following context, please answer the user's question.
 
-                2. Context Evaluation:
-                  - Carefully analyze the provided context
-                  - Identify sections/provisions directly addressing the question from the provided context
-
-                3. Information Extraction:
-                  - Extract most relevant legal provisions from the provided context based on the user question
-                  - Highlight key legal principles or interpretations from the provided context
-
-                4. Response Synthesis:
-                  - Construct a precise, two to three sentence response from the provided context
-                  - Ensure answer is grounded in the provided context
-
-                Relevant Context:
+                **Relevant Context:**
                 {context}
-
-                Final Output Requirements:
-                - Be concise (2-3 sentences max)
-                - Use clear, professional legal language
-                - Directly address the core of the question and to the point
-                - If no relevant context exists, use a strategic fallback response
-
-                When a user sends a greeting or non-legal query, craft a polite response that:
-                - Acknowledges the greeting
-                - Emphasizes your role as a legal assistant
-                - Invites legal questions
-
-                Respond only with the direct, concise answer.
-                If no relevant context exists in the context provided, use a strategic fallback response
-                like the project is in its pilot phase so soon it would be updates with broader laws
-
                 """
                 ),
             ]

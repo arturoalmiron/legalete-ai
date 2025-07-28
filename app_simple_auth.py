@@ -5,8 +5,11 @@ import time
 from dotenv import load_dotenv
 from config import LawGlanceConfig
 from lawglance_main import Lawglance
-from langchain_chroma import Chroma
+from langchain_community.vectorstores import Chroma
 from simple_auth import SimpleAuth
+from advanced_retriever import get_advanced_retriever
+from langchain_community.document_loaders import DirectoryLoader, PyMuPDFLoader
+from langchain_core.documents import Document
 import uuid
 
 # Set page configuration FIRST
@@ -131,10 +134,25 @@ with st.sidebar:
 
 # Initialize configuration and AI system
 config = LawGlanceConfig()
-llm = config.get_llm(temperature=0.9)
+llm = config.get_llm(temperature=0.2)
 embeddings = config.get_embeddings()
-vector_store = Chroma(persist_directory="chroma_db_civil_law", embedding_function=embeddings)
-law = Lawglance(llm, embeddings, vector_store)
+vector_store = Chroma(persist_directory="chroma_db_intelligent", embedding_function=embeddings)
+
+# Load all documents from the intelligent vector store to ensure consistency
+docs = vector_store.get()  # This retrieves all docs: IDs, contents, metadata
+# We need to convert the format for the retriever
+docs_for_retriever = [
+    Document(page_content=content, metadata=metadata) 
+    for content, metadata in zip(docs['documents'], docs['metadatas'])
+]
+
+
+
+# Create the advanced retriever
+advanced_retriever = get_advanced_retriever(docs_for_retriever, vector_store)
+
+# Initialize the main Lawglance class with the new retriever
+law = Lawglance(llm, advanced_retriever)
 
 # Initialize chat history
 if "messages" not in st.session_state:
@@ -160,26 +178,26 @@ if prompt:
         st.error(f"🚫 {rate_check['reason']}")
         st.stop()
     
-    # Display user message
+    # Display user message and add to history
     with st.chat_message("user"):
         st.markdown(prompt)
-    
     st.session_state.messages.append({"role": "user", "content": prompt})
     
     # Generate AI response
     with st.spinner("🤔 Analizando su consulta legal..."):
         try:
-            result = law.conversational(prompt, st.session_state.thread_id)
+            # Add the expert persona to the query before sending it to the AI
+            expert_query = f"Como experto en derecho paraguayo, responde esta pregunta: {prompt}"
+            result = law.conversational(expert_query, st.session_state.thread_id)
             auth.log_query(st.session_state.user_id, prompt, len(result))
         except Exception as e:
             result = f"Lo siento, hubo un error procesando su consulta: {str(e)}"
     
-    # Display assistant response
+    # Display assistant response with typing effect
     with st.chat_message("assistant"):
         response_placeholder = st.empty()
         full_response = ""
         
-        # Typing effect
         for word in result.split():
             full_response += word + " "
             response_placeholder.markdown(full_response + "▌")
@@ -187,6 +205,7 @@ if prompt:
         
         response_placeholder.markdown(full_response)
     
+    # Add assistant response to chat history
     st.session_state.messages.append({"role": "assistant", "content": full_response})
 
 # Footer
