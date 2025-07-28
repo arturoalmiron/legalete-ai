@@ -122,6 +122,19 @@ with st.sidebar:
         auth.logout()
     
     st.markdown("---")
+    st.markdown("### 🔍 Opciones de Búsqueda")
+    web_search_enabled = st.checkbox(
+        "🌐 Incluir búsqueda web", 
+        value=False,
+        help="Activa la búsqueda web para obtener información más amplia, incluyendo guías prácticas y documentos no incluidos en nuestra base de datos legal."
+    )
+    
+    if web_search_enabled:
+        st.info("🌐 **Modo Web:** Búsqueda amplia en internet")
+    else:
+        st.info("📚 **Modo RAG:** Base de datos legal curada")
+    
+    st.markdown("---")
     st.markdown("### 📚 Sobre Legalete")
     st.markdown("""
     **Especializado en Derecho Civil Paraguayo**
@@ -188,7 +201,17 @@ if prompt:
         try:
             # Add the expert persona to the query before sending it to the AI
             expert_query = f"Como experto en derecho paraguayo, responde esta pregunta: {prompt}"
-            result = law.conversational(expert_query, st.session_state.thread_id)
+            
+            if web_search_enabled:
+                # Web search mode: Use LLM with web search capabilities
+                result = llm.invoke(expert_query)
+                # Extract content if it's a message object
+                if hasattr(result, 'content'):
+                    result = result.content
+            else:
+                # RAG mode: Use our curated legal database
+                result = law.conversational(expert_query, st.session_state.thread_id)
+            
             auth.log_query(st.session_state.user_id, prompt, len(result))
         except Exception as e:
             result = f"Lo siento, hubo un error procesando su consulta: {str(e)}"
