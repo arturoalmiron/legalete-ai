@@ -1,7 +1,6 @@
 # Environment variables - NEVER commit these!
 .env
 .env.local
-.env.production
 .env.staging
 
 # Streamlit secrets - NEVER commit these!
@@ -10,6 +9,13 @@
 # Database files
 *.db
 legalete_users.db
+
+# ChromaDB vector database (downloaded from GitHub releases)
+chroma_db_intelligent/
+chroma_db*/
+
+# Keep version tracking for database updates
+!*_version.json
 
 # Python cache and compiled files
 __pycache__/

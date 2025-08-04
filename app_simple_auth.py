@@ -10,6 +10,7 @@ from simple_auth import SimpleAuth
 from advanced_retriever import get_advanced_retriever
 from langchain_community.document_loaders import DirectoryLoader, PyMuPDFLoader
 from langchain_core.documents import Document
+from database_manager import DatabaseManager
 import uuid
 
 # Set page configuration FIRST
@@ -95,6 +96,12 @@ if not auth.is_authenticated():
 # User is authenticated - show the main app
 user = auth.get_user(st.session_state.user_id)
 
+# Initialize database manager and ensure database is available
+db_manager = DatabaseManager()
+if not db_manager.ensure_database_available():
+    st.error("❌ Could not initialize legal database. Please refresh the page or contact support.")
+    st.stop()
+
 # Title
 st.markdown("""
 <div style="text-align: center; padding: 1rem;">
@@ -133,6 +140,12 @@ with st.sidebar:
         st.info("🌐 **Modo Web:** Búsqueda amplia en internet")
     else:
         st.info("📚 **Modo RAG:** Base de datos legal curada")
+    
+    st.markdown("---")
+    st.markdown("### 📊 Base de Datos")
+    db_info = db_manager.get_database_info()
+    st.write(f"**Versión:** {db_info['version']}")
+    st.write(f"**Actualización:** {db_info['release_name']}")
     
     st.markdown("---")
     st.markdown("### 📚 Sobre Legalete")
